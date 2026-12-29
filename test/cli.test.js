@@ -97,3 +97,27 @@ test("CLI plan mode does not require a writable destination", (t) => {
   assert.match(result.stderr, /Need at least two songs/);
   assert.equal(result.stdout, "");
 });
+
+// Hard links to the output file are reported in the order they are found, without invoking ffmpeg.
+for (const [args, found] of [
+  [[], ["top"]],
+  [["--recursive"], ["1a", "2a", "1b", "2b", "two", "deep", "ten", "top"]],
+  [["-r"], ["1a", "2a", "1b", "2b", "two", "deep", "ten", "top"]],
+]) {
+  test(`CLI ${args[0] || "without --recursive"} finds ${found.join(", ")}`, (t) => {
+    const cwd = mkdtempSync(path.join(tmpdir(), "segue cli "));
+    t.after(() => rmSync(cwd, { recursive: true, force: true }));
+    const out = path.join(cwd, "mix.wav"), music = path.join(cwd, "music");
+    writeFileSync(out, "old-mix-bytes");
+    for (const file of ["top.wav", "Disc 10/ten.wav", "Disc 2/two.wav", "Disc 10/extra/deep.wav", "Disc 2/cover.jpg",
+      // Names that differ only by an accent must not mix the songs of the two folders.
+      "Cafe/1a.wav", "Cafe/2a.wav", "Café/1b.wav", "Café/2b.wav"]) {
+      mkdirSync(path.dirname(path.join(music, file)), { recursive: true });
+      linkSync(out, path.join(music, file));
+    }
+    const result = spawnSync(process.execPath, [cli, music, "-o", out, ...args], { cwd, encoding: "utf8" });
+    assert.ifError(result.error);
+    assert.deepEqual([...result.stdout.matchAll(/Leaving out (\w+)\.wav/g)].map((m) => m[1]), found);
+    assert.match(result.stderr, /Need at least two songs/);
+  });
+}

@@ -37,12 +37,13 @@ node cli.js "path/to/songs" -o mix.wav
 | Option | |
 | --- | --- |
 | `-o, --out <file>` | output WAV file (default: `mix.wav`) |
+| `-r, --recursive` | also look for songs in subfolders |
 | `--keep-order` | keep the order (folders: by file name) |
 | `--length short\|balanced\|long` | preferred transition length (default: `balanced`) |
 | `--plan` | only print the plan, write nothing |
 | `-h, --help` | show help and exit |
 
-The track list is written next to the WAV file (`mix.wav` writes `mix.txt`). For a folder, Segue reads only files directly inside it, sorted naturally by name (`10` after `9`), matching `.mp3`, `.m4a`, `.aac`, `.flac`, `.wav`, `.ogg`, `.opus`, `.aif`, `.aiff`, and `.wma`.
+The track list is written next to the WAV file (`mix.wav` writes `mix.txt`). For a folder, Segue reads the files directly inside it, or with `-r` also those in its subfolders, sorted naturally by name (`10` after `9`), matching `.mp3`, `.m4a`, `.aac`, `.flac`, `.wav`, `.ogg`, `.opus`, `.aif`, `.aiff`, and `.wma`.
 
 `npm start` runs the web page locally at http://localhost:4173.
 
