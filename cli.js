@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// segue-mixer <folder or files> [-o mix.wav] [--keep-order] [--length short|balanced|long]
+// segue-mixer <folder or files> [-r] [-o mix.wav] [--keep-order] [--length short|balanced|long]
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
@@ -15,6 +15,7 @@ const HELP = `Turns your own songs into one continuous mix. Needs ffmpeg.
   node cli.js <folder or files> [options]
 
   -o, --out <file>       output file, .wav (default: mix.wav); the track list is written next to it
+  -r, --recursive        also look for songs in subfolders
       --keep-order       keep the given order (folders: by file name)
       --length <l>       transitions: short, balanced (default) or long
       --plan             only show the plan, write nothing
@@ -24,7 +25,7 @@ const fail = (m) => { console.error(m); process.exit(1); };
 
 let args;
 try {
-  args = parseArgs({ allowPositionals: true, options: { out: { type: "string", short: "o", default: "mix.wav" }, "keep-order": { type: "boolean" }, length: { type: "string", default: "balanced" }, plan: { type: "boolean" }, help: { type: "boolean", short: "h" } } });
+  args = parseArgs({ allowPositionals: true, options: { out: { type: "string", short: "o", default: "mix.wav" }, recursive: { type: "boolean", short: "r" }, "keep-order": { type: "boolean" }, length: { type: "string", default: "balanced" }, plan: { type: "boolean" }, help: { type: "boolean", short: "h" } } });
 } catch (e) { fail(e.message + "\n\n" + HELP); }
 const { values: opt, positionals } = args;
 if (opt.help || !positionals.length) { console.log(HELP); process.exit(opt.help ? 0 : 1); }
@@ -56,12 +57,18 @@ const sameFile = (a, b) => {
   }
 };
 
+// Compare folder by folder, so the songs of one folder stay together.
+const byName = (a, b) => {
+  const x = a.split(path.sep), y = b.split(path.sep), i = x.findIndex((s, k) => s !== y[k]);
+  return i < 0 ? 0 : x[i].localeCompare(y[i] ?? "", undefined, { numeric: true });
+};
+
 const files = positionals.flatMap((p) => {
   if (!fs.existsSync(p)) fail(`Not found: ${p}`);
   if (fs.statSync(p).isDirectory()) {
-    return fs.readdirSync(p)
+    return fs.readdirSync(p, { recursive: opt.recursive })
       .filter((f) => AUDIO.test(f))
-      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+      .sort(byName)
       .map((f) => ({ file: path.join(p, f), explicit: false }));
   }
   return [{ file: p, explicit: true }];
