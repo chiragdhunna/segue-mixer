@@ -75,3 +75,25 @@ test("CLI refuses when the output file is explicitly named as an input song", (t
   assert.match(result.stderr, /Choose a different output name with -o\./);
   assert.equal(readFileSync(path.join(cwd, "mix.wav"), "utf8"), "original");
 });
+
+test("CLI rejects a missing output directory before decoding any input", (t) => {
+  const result = run(t, ["one.wav", "-o", "missing-folder/mix.wav"]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /The folder for the output file does not exist: .*missing-folder/);
+  assert.equal(result.stdout, "");
+  assert.doesNotMatch(result.stderr, /Error:|\bat file:/);
+});
+
+test("CLI rejects a non-directory output parent before decoding", (t) => {
+  const result = run(t, ["one.wav", "-o", "one.wav/mix.wav"]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /The folder for the output file is not a directory: .*one\.wav/);
+  assert.equal(result.stdout, "");
+});
+
+test("CLI plan mode does not require a writable destination", (t) => {
+  const result = run(t, ["one.wav", "-o", "missing-folder/mix.wav", "--plan"]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Need at least two songs/);
+  assert.equal(result.stdout, "");
+});

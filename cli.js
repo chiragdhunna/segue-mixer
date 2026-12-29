@@ -32,6 +32,20 @@ if (!["short", "balanced", "long"].includes(opt.length)) fail("--length must be 
 const out = path.resolve(opt.out);
 if (!/\.wav$/i.test(out)) fail("The output file must end in .wav");
 
+// Plan mode never writes a file. Check the destination before decoding for renders.
+if (!opt.plan) {
+  const folder = path.dirname(out);
+  let stat;
+  try { stat = fs.statSync(folder); }
+  catch (e) {
+    fail(e.code === "ENOENT" ? `The folder for the output file does not exist: ${folder}`
+      : `Cannot access the folder for the output file: ${folder}`);
+  }
+  if (!stat.isDirectory()) fail(`The folder for the output file is not a directory: ${folder}`);
+  try { fs.accessSync(folder, fs.constants.W_OK); }
+  catch { fail(`The folder for the output file is not writable: ${folder}`); }
+}
+
 const sameFile = (a, b) => {
   try {
     const sa = fs.statSync(a, { bigint: true });
@@ -92,10 +106,9 @@ if (!opt["keep-order"]) songs = bestOrder(songs.map((s) => s.a), opt).map((i) =>
 const list = songs.map((s) => s.a), plans = planSet(list, { length: opt.length }), lay = layout(list, plans);
 console.log();
 songs.forEach((s, i) => { console.log(s.name); if (i < plans.length) console.log(`   ${describe(plans[i])}${plans[i] ? " · " + plans[i].why.join(" · ") : ""}`); });
-if (opt.plan) process.exit();
-
 // Match renderSpan's frame rounding and reject oversized mixes before opening the output.
 if (Math.round(lay.total * SR) * 4 > MAX_WAV_DATA_BYTES) fail("This mix is too long for one WAV file (RIFF size limit).");
+if (opt.plan) process.exit();
 
 const cache = new Map();
 const pcm = async (i) => {
